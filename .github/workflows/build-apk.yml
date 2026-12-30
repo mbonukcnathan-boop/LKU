@@ -1,0 +1,57 @@
+name: Build LKU Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "LKU_Native_Kotlin_Source.zip"
+      - ".github/workflows/build-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platforms;android-34" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Extract Android project
+        run: |
+          mkdir -p native-project
+          unzip -q LKU_Native_Kotlin_Source.zip -d native-project
+          test -f native-project/settings.gradle.kts
+          test -f native-project/app/build.gradle.kts
+          test -f native-project/app/src/main/AndroidManifest.xml
+
+      - name: Build debug APK
+        run: gradle --no-daemon -p native-project assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LKU-debug-APK
+          path: native-project/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
